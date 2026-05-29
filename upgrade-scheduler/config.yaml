@@ -1,0 +1,24 @@
+server:
+  port: 8083
+
+redis:
+  host: "localhost"
+  port: 6379
+  password: ""
+  db: 0
+  task_channel: "upgrade:tasks"
+  event_channel: "firmware:events"
+
+database:
+  type: "sqlite"
+  pool_size: 20
+  max_overflow: 10
+  pool_timeout: 30
+  pool_recycle: 3600
+
+scheduler:
+  batch_size: 50
+  retry_limit: 3
+  rate_limit:
+    schedule_create: 50
+    task_dispatch: 100

@@ -1,0 +1,13 @@
+{
+  "server": {
+    "port": 8082
+  },
+  "redis": {
+    "host": "localhost",
+    "port": 6379,
+    "channel": "firmware:events"
+  },
+  "storage": {
+    "path": "./data/firmware"
+  }
+}

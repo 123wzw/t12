@@ -1,0 +1,118 @@
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: firmware-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - firmware-net
+    sysctls:
+      net.core.somaxconn: 1024
+
+  device-manager:
+    build:
+      context: ./device-manager
+      dockerfile: Dockerfile
+    container_name: device-manager
+    ports:
+      - "8081:8081"
+    environment:
+      - DM_REDIS_HOST=redis
+      - DM_REDIS_PORT=6379
+      - DM_HTTP_PORT=8081
+      - GOMAXPROCS=4
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - firmware-net
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+
+  firmware-store:
+    build:
+      context: ./firmware-store
+      dockerfile: Dockerfile
+    container_name: firmware-store
+    ports:
+      - "8082:8082"
+    environment:
+      - FS_REDIS_HOST=redis
+      - FS_REDIS_PORT=6379
+      - FS_HTTP_PORT=8082
+      - FS_STORAGE_PATH=/data/firmware
+      - NODE_ENV=production
+      - UV_THREADPOOL_SIZE=8
+    volumes:
+      - firmware-data:/data/firmware
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - firmware-net
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+
+  upgrade-scheduler:
+    build:
+      context: ./upgrade-scheduler
+      dockerfile: Dockerfile
+    container_name: upgrade-scheduler
+    ports:
+      - "8083:8083"
+    environment:
+      - US_REDIS_HOST=redis
+      - US_REDIS_PORT=6379
+      - US_HTTP_PORT=8083
+      - US_DB_POOL_SIZE=20
+      - US_DB_MAX_OVERFLOW=10
+      - US_DB_POOL_TIMEOUT=30
+      - US_DB_POOL_RECYCLE=3600
+    volumes:
+      - scheduler-data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - firmware-net
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+
+volumes:
+  redis-data:
+  firmware-data:
+  scheduler-data:
+
+networks:
+  firmware-net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.driver.mtu: 1500
